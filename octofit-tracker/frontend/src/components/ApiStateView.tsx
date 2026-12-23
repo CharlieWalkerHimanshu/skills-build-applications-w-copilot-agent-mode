@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
-import type { ApiState } from '../hooks/useApiResource.js';
+
+export type ApiState<T> =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'success'; data: T };
 
 type Props<T> = {
   state: ApiState<T>;
