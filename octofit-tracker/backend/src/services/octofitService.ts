@@ -21,6 +21,9 @@ export async function createActivity(input: unknown) {
   if (!mongoose.Types.ObjectId.isValid(userId) || !mongoose.Types.ObjectId.isValid(teamId)) {
     throw badRequest('userId and teamId must be well-formed IDs');
   }
+  if (minutes < 0) {
+    throw badRequest('minutes must not be negative');
+  }
   const [user, team] = await Promise.all([User.findById(userId), Team.findById(teamId)]);
   if (!user || !team) {
     throw badRequest('userId and teamId must reference an existing user and team');
@@ -78,8 +81,8 @@ export async function suggestWorkouts(userEmail: string) {
     return [];
   }
   const reasonParts = [
-    user.fitnessGoal ? `your ${user.fitnessGoal} goal` : undefined,
-    recentActivity ? `your recent ${recentActivity.type} activity` : undefined,
+    primary.focus === user.fitnessGoal ? `your ${user.fitnessGoal} goal` : undefined,
+    recentActivity && primary.focus === recentActivity.type ? `your recent ${recentActivity.type} activity` : undefined,
   ].filter(Boolean);
   const reason = reasonParts.length > 0 ? `Matches ${reasonParts.join(' and ')}.` : 'A balanced workout suggestion.';
   const rest = workouts.filter((workout) => workout._id.toString() !== primary._id.toString());
