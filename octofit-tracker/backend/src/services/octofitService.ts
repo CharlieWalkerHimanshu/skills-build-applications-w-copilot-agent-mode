@@ -21,8 +21,8 @@ export async function createActivity(input: unknown) {
   if (!mongoose.Types.ObjectId.isValid(userId) || !mongoose.Types.ObjectId.isValid(teamId)) {
     throw badRequest('userId and teamId must be well-formed IDs');
   }
-  if (minutes < 0) {
-    throw badRequest('minutes must not be negative');
+  if (!Number.isFinite(minutes) || minutes < 0) {
+    throw badRequest('minutes must be a finite, non-negative number');
   }
   const [user, team] = await Promise.all([User.findById(userId), Team.findById(teamId)]);
   if (!user || !team) {
@@ -50,21 +50,22 @@ export async function createTeam(input: unknown) {
   if (typeof mascot !== 'string' || !mascot) {
     throw badRequest('mascot is required');
   }
-  return Team.create({ name, mascot, members: Array.isArray(members) ? members : [] });
+  if (members !== undefined && !Array.isArray(members)) {
+    throw badRequest('members must be an array');
+  }
+  return Team.create({ name, mascot, members: members ?? [] });
 }
 
 export async function getLeaderboard() {
   const totals = await Activity.aggregate([
     { $group: { _id: '$team', totalPoints: { $sum: '$points' } } },
-    { $sort: { totalPoints: -1 } },
   ]);
-  const teams = await Team.find({ _id: { $in: totals.map((entry) => entry._id) } }).lean();
-  const teamNameById = new Map(teams.map((team) => [team._id.toString(), team.name]));
-  return totals.map((entry, index) => ({
-    teamName: teamNameById.get(entry._id.toString()) ?? 'Unknown team',
-    totalPoints: entry.totalPoints,
-    rank: index + 1,
-  }));
+  const pointsByTeam = new Map<string, number>(totals.map((entry) => [entry._id.toString(), entry.totalPoints]));
+  const teams = await Team.find().lean();
+  return teams
+    .map((team) => ({ teamName: team.name, totalPoints: pointsByTeam.get(team._id.toString()) ?? 0 }))
+    .sort((a, b) => b.totalPoints - a.totalPoints)
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
 }
 
 export async function suggestWorkouts(userEmail: string) {
