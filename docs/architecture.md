@@ -30,20 +30,20 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 Record your plan here before editing code.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Implement the `/teams`, `/leaderboard`, and `/workouts` React routes to call the shared API client, render real data, show an explicit empty state when a list has no items, and surface API failures as an accessible (role="alert") message instead of the current "Implementation pending" placeholder.
+- Logic tier decision: Implement the Express routes/services in `src/routes/api.ts` for activities, teams, leaderboard, and workout suggestions so they validate input, return deliberate 4xx responses for invalid or unresolvable IDs, and never surface a 500 from a Mongoose cast error.
+- Data tier decision: Add required-field validation to the `User`, `Team`, `Activity`, and `Workout` Mongoose schemas, and implement `src/scripts/seed.ts` to upsert representative, idempotent seed data without deleting unrelated existing documents.
+- Activity tracking approach: `POST /api/activities` validates `userId`/`teamId` as existing documents before creating the record, computes `points` from `minutes`, and stamps `occurredAt`; `GET /api/activities` lists all created activities.
+- Team management approach: `POST /api/teams` requires `name` and `mascot` (reject with 400 when missing), stores `members`, and `GET /api/teams` lists teams with members intact.
+- Leaderboard approach: `GET /api/leaderboard` aggregates activity points per team, sorts descending, and returns `teamName`, `totalPoints`, and a 1-based `rank` per entry.
+- Workout suggestions approach: `GET /api/workouts/suggestions/:userEmail` looks up the user by email (404 when not found), matches a workout `focus` to the user's `fitnessGoal` or recent activity type, and returns a `reason` explaining the match.
 
 ## Test plan
 
 Record the commands you run and what each failure means.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
+- Data-tier command: `npm run test:data --prefix octofit-tracker/backend` — currently red: the 4 model validation tests fail because required fields aren't enforced yet, and the seed idempotency test times out because `seed.ts` isn't implemented.
+- API command: `npm run test:api --prefix octofit-tracker/backend` — currently skipped/failing: the `beforeAll` hook can't complete until the data tier is in place, so all 4 route-contract tests block.
+- Frontend command: `npm test --prefix octofit-tracker/frontend` — currently red: all 15 tests fail because `/teams`, `/leaderboard`, and `/workouts` only render the "Implementation pending" placeholder instead of real data, empty states, and accessible error alerts.
 - Backend build command: `npm run build --prefix octofit-tracker/backend`
 - Frontend build command: `npm run build --prefix octofit-tracker/frontend`
